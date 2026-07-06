@@ -1,5 +1,7 @@
 # abide
 
+[![CI](https://github.com/rohitayy/abide/actions/workflows/ci.yml/badge.svg)](https://github.com/rohitayy/abide/actions/workflows/ci.yml)
+
 **Did your coding agent actually follow your rules?**
 
 You wrote a CLAUDE.md. You told it *never force-push*, *always run tests first*, *don't touch .env*. Then it forgot — and you found out the hard way, or never found out at all.
@@ -36,7 +38,9 @@ CLAUDE.md · 7 rules · 10 session(s) audited
 
 ## Why this exists
 
-The single most repeated complaint about coding agents is some version of *"I spent hours writing rules and it still ignores them — and I can't tell which rules even work."* There's tooling to lint your context files, sync them across CLIs, and search your session history. There is nothing that closes the loop: **rules → actual agent behavior → evidence → enforcement.** That's the gap `abide` fills.
+The single most repeated complaint about coding agents is some version of *"I spent hours writing rules and it still ignores them — and I can't tell which rules even work."* There's tooling to lint your context files, sync them across CLIs, and search your session history. What's missing is closing the loop: **rules → actual agent behavior → evidence → enforcement.**
+
+Two adjacent tools worth knowing about, so you pick the right one: [agnix](https://github.com/agent-sh/agnix) lints your rule *file* statically (syntax, structure) — it doesn't look at what your agent actually did. [SpecLock](https://github.com/sgroy10/speclock) enforces rules live going forward, once you install its hooks. `abide` is retrospective and zero-setup by design: point it at transcripts you already have from today, and it tells you what already happened — no live hooks, no waiting period, no prior installation required.
 
 ## Install
 
@@ -90,7 +94,3 @@ Zero runtime dependencies. Node ≥ 18. Windows, macOS, Linux. Everything runs l
 Every rule in your CLAUDE.md is a claim: *"writing this sentence changes the agent's behavior."* Nobody tests that claim. `abide` is the test. Keep the rules that earn their tokens, promote the broken ones into hooks, delete the rest.
 
 MIT licensed. Issues and PRs welcome — especially transcript samples from other agent CLIs.
-
----
-
-Built by [Rohit Ayyar](https://rohitayyar.me) — program & AI-operations leader experimenting in public with agent tooling.

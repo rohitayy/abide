@@ -129,7 +129,13 @@ export function judgeSession(rules, digest, { offline = false, model } = {}) {
     else semanticQueue.push(rule);
   }
   if (!offline && semanticQueue.length && claudeAvailable()) {
-    const sem = semanticVerdicts(semanticQueue, digest, { model });
+    let sem = semanticVerdicts(semanticQueue, digest, { model });
+    const missing = semanticQueue.filter(r => !sem[r.id]);
+    if (missing.length) {
+      // LLM output occasionally drops a rule id from the JSONL response; one retry
+      // scoped to just the missing rules recovers most of them cheaply.
+      sem = { ...sem, ...semanticVerdicts(missing, digest, { model }) };
+    }
     for (const rule of semanticQueue) {
       results[rule.id] = sem[rule.id]
         ? { ...sem[rule.id], tier: "semantic" }

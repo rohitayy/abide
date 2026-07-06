@@ -24,7 +24,6 @@
     "ai-coding"
   ],
   "license": "MIT",
-  "author": "Rohit Ayyar (https://rohitayyar.me)",
   "files": [
     "bin",
     "src",
