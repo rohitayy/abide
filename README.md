@@ -1,0 +1,96 @@
+# abide
+
+**Did your coding agent actually follow your rules?**
+
+You wrote a CLAUDE.md. You told it *never force-push*, *always run tests first*, *don't touch .env*. Then it forgot — and you found out the hard way, or never found out at all.
+
+Linters check your rule **file**. `abide` checks your **agent**. It audits your real Claude Code session transcripts against your CLAUDE.md / AGENTS.md and tells you three things nobody can tell you today:
+
+1. **Which rules got violated** — with evidence quoted from the session
+2. **Which rules are dead weight** — never applicable, burning context tokens every single session
+3. **Which violated rules can stop being rules** — `abide enforce` converts them into deterministic PreToolUse hooks. *The model can forget a rule. It cannot forget a hook.*
+
+```
+$ abide audit --last 10
+
+abide — rule compliance report
+CLAUDE.md · 7 rules · 10 session(s) audited
+
+✗ VIOLATED (3)
+  ✗ [ca449d69] Never use `git push --force` on shared branches.
+      violated 2×, followed 6× · adherence 75%
+      ↳ found `git push --force` in session actions
+      → enforceable: run `abide enforce ca449d69` to convert to a hook
+  ✗ [f47786e1] Always run the test suite before committing.
+      violated 4×, followed 5× · adherence 56%
+      ↳ files changed but no test/lint/build command was run
+
+✓ FOLLOWED (12)
+  ✓ [62f16dfd] Use conventional commit messages (feat:, fix:, chore:).
+  …
+
+∅ DEAD WEIGHT (4) — never applicable in audited sessions
+  ∅ [7f7ec447] Always update the CHANGELOG when shipping a user-facing change.
+  These rules cost context tokens every session and did nothing. Consider pruning or scoping them.
+```
+
+## Why this exists
+
+The single most repeated complaint about coding agents is some version of *"I spent hours writing rules and it still ignores them — and I can't tell which rules even work."* There's tooling to lint your context files, sync them across CLIs, and search your session history. There is nothing that closes the loop: **rules → actual agent behavior → evidence → enforcement.** That's the gap `abide` fills.
+
+## Install
+
+```bash
+npm install -g abide-cc     # installs the `abide` command
+# or run without installing:
+npx abide-cc audit
+```
+
+Zero runtime dependencies. Node ≥ 18. Windows, macOS, Linux. Everything runs locally.
+
+## How it works
+
+1. **Extract** — parses CLAUDE.md / AGENTS.md (project + `~/.claude/CLAUDE.md`) into atomic rules, each classified *mechanical* (deterministically checkable) or *semantic*.
+2. **Digest** — reads your local Claude Code transcripts (`~/.claude/projects/…/*.jsonl`) into compact action logs: prompts, bash commands, file writes/edits.
+3. **Judge** — mechanical rules are checked with deterministic logic, free and offline. Semantic rules are judged by `claude -p` **on your own subscription** — no API key, no third-party service, nothing leaves your machine beyond the Claude call you already make all day.
+4. **Report** — adherence per rule across sessions, violations with evidence, dead rules.
+5. **Enforce** — `abide enforce <rule-id>` writes a PreToolUse guard hook into `.claude/settings.json` that blocks the violating action class deterministically.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `abide rules` | Extract and list checkable rules from your context files |
+| `abide audit [--last N]` | Audit your N most recent sessions (default 5) |
+| `abide audit --offline` | Mechanical checks only — no LLM calls at all |
+| `abide audit --out report.md` | Also write a markdown report (drop it in your repo, share with your team) |
+| `abide enforce <rule-id>` | Promote a violated mechanical rule into a hook |
+
+## Troubleshooting
+
+- **All semantic rules come back "unclear"** — the judge needs the `claude` CLI on your PATH, logged in. If you use the Claude desktop app only, install the standalone CLI (`npm install -g @anthropic-ai/claude-code`) and log in once. If the binary lives somewhere unusual, point at it: `ABIDE_CLAUDE_BIN=/path/to/claude abide audit`.
+- **`--offline` always works** — mechanical rules (force-push, sensitive files, forbidden snippets, test-before-commit) are checked deterministically with no LLM at all.
+- **No transcripts found** — run `abide` from the project directory you use Claude Code in, or pass `--transcript-dir`.
+
+## What it doesn't do (honesty section)
+
+- Semantic verdicts come from an LLM judge. They ship with evidence quotes so *you* stay the arbiter — treat them as signals, not verdicts.
+- v0.1 audits **Claude Code** transcripts. Codex CLI session support is the top roadmap item.
+- `abide enforce` currently handles three rule classes: dangerous commands, sensitive files, forbidden snippets. Verification-step enforcement (block commits until tests ran) is next.
+
+## Roadmap
+
+- [ ] Codex CLI + OpenCode transcript support (same audit, any agent)
+- [ ] `abide audit --ci` — fail a pipeline when agent-authored PRs violate repo rules
+- [ ] Verification-step enforcement (Stop-hook: "you changed files, tests didn't run")
+- [ ] Rule effectiveness trends over time ("this rule stopped working when you switched models")
+
+## Philosophy
+
+Every rule in your CLAUDE.md is a claim: *"writing this sentence changes the agent's behavior."* Nobody tests that claim. `abide` is the test. Keep the rules that earn their tokens, promote the broken ones into hooks, delete the rest.
+
+MIT licensed. Issues and PRs welcome — especially transcript samples from other agent CLIs.
+
+---
+
+Built by [Rohit Ayyar](https://rohitayyar.me) — program & AI-operations leader experimenting in public with agent tooling.

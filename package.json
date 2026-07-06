@@ -1,0 +1,38 @@
+{
+  "name": "abide-cc",
+  "version": "0.1.0",
+  "description": "Did your coding agent actually follow your rules? Audit Claude Code transcripts against CLAUDE.md \u2014 find violated rules, dead rules, and promote broken rules into enforced hooks.",
+  "bin": {
+    "abide": "bin/abide.js"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node test/smoke.test.js"
+  },
+  "keywords": [
+    "claude-code",
+    "claude",
+    "agents",
+    "CLAUDE.md",
+    "AGENTS.md",
+    "compliance",
+    "audit",
+    "hooks",
+    "ai-coding"
+  ],
+  "license": "MIT",
+  "author": "Rohit Ayyar (https://rohitayyar.me)",
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rohitayy/abide.git"
+  }
+}
