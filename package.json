@@ -1,7 +1,7 @@
 {
   "name": "abide-cc",
-  "version": "0.1.0",
-  "description": "Did your coding agent actually follow your rules? Audit Claude Code transcripts against CLAUDE.md \u2014 find violated rules, dead rules, and promote broken rules into enforced hooks.",
+  "version": "0.2.0",
+  "description": "Did your coding agent actually follow your rules? Audit Claude Code transcripts against the CLAUDE.md / AGENTS.md files it actually loaded — find violated rules, dead rules, and promote broken rules into enforced hooks.",
   "bin": {
     "abide": "bin/abide.js"
   },
@@ -10,7 +10,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node test/smoke.test.js"
+    "test": "node test/smoke.test.js && node test/discover.test.js"
   },
   "keywords": [
     "claude-code",
@@ -28,6 +28,7 @@
     "bin",
     "src",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "repository": {

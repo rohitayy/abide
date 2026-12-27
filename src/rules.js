@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { discoverInstructionFiles, stripFrontmatter } from "./discover.js";
 
 const IMPERATIVE = /\b(always|never|don'?t|do not|must(?: not)?|should(?: not)?|avoid|prefer|use|run|before|after|only|no\s|ensure|require)\b/i;
 // Descriptive/first-person lines need a strong directive to count as a rule
@@ -17,17 +18,9 @@ const MECHANICAL_PATTERNS = [
   { re: /\b(run|pass)\b.*\b(tests?|lint(er)?|typecheck|build)\b/i, kind: "verification-step" },
 ];
 
-export function findRuleFiles(cwd) {
-  const candidates = ["CLAUDE.md", "AGENTS.md", ".claude/CLAUDE.md"];
-  const found = [];
-  for (const c of candidates) {
-    const p = path.join(cwd, c);
-    if (fs.existsSync(p)) found.push(p);
-  }
-  const home = process.env.HOME || process.env.USERPROFILE || "";
-  const globalMd = path.join(home, ".claude", "CLAUDE.md");
-  if (fs.existsSync(globalMd)) found.push(globalMd);
-  return found;
+/** @deprecated kept for API compatibility — use discoverInstructionFiles(). */
+export function findRuleFiles(cwd, opts = {}) {
+  return discoverInstructionFiles(cwd, opts).files.map(f => f.path);
 }
 
 function classify(text) {
@@ -55,7 +48,9 @@ export function extractRules(markdown, sourceFile = "CLAUDE.md") {
     rules.push({ id: ruleId(t), text: t, section, source: sourceFile, ...classify(t) });
   };
 
-  const lines = markdown.split(/\r?\n/);
+  // Claude Code strips rule frontmatter and block-level HTML comments before loading.
+  const body = stripFrontmatter(markdown).body.replace(/^\s*<!--[\s\S]*?-->\s*$/gm, "");
+  const lines = body.split(/\r?\n/);
   let inCode = false;
   for (const raw of lines) {
     const line = raw.trimEnd();
@@ -75,17 +70,24 @@ export function extractRules(markdown, sourceFile = "CLAUDE.md") {
   return rules.filter(r => (seen.has(r.id) ? false : (seen.add(r.id), true)));
 }
 
-export function loadRules(cwd, { extraFiles = [] } = {}) {
-  const files = [...findRuleFiles(cwd), ...extraFiles];
+export function loadRules(cwd, { extraFiles = [], mode, home, managedPath, chain } = {}) {
+  const found = discoverInstructionFiles(cwd, { mode, home, managedPath, chain });
+  const entries = [...found.files, ...extraFiles.map(p => ({ path: p, kind: "extra" }))];
   const all = [];
-  for (const f of files) {
+  const label = (p) => {
+    const rel = path.relative(cwd, p);
+    return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? rel : p;
+  };
+  for (const f of entries) {
     try {
-      const md = fs.readFileSync(f, "utf8");
-      all.push(...extractRules(md, path.relative(cwd, f) || f));
+      const md = fs.readFileSync(f.path, "utf8");
+      const rules = extractRules(md, label(f.path));
+      for (const r of rules) { r.fileKind = f.kind; if (f.scoped) r.scoped = true; }
+      all.push(...rules);
     } catch { /* unreadable file — skip */ }
   }
-  // de-dupe across files (CLAUDE.md and AGENTS.md often share content)
+  // de-dupe across files (CLAUDE.md and an imported AGENTS.md often share content)
   const seen = new Set();
   const rules = all.filter(r => (seen.has(r.id) ? false : (seen.add(r.id), true)));
-  return { files, rules };
+  return { files: entries.map(f => label(f.path)), entries, rules, skipped: found.skipped.map(s => ({ ...s, path: label(s.path) })), mode: found.mode };
 }

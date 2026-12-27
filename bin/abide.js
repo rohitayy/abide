@@ -24,25 +24,50 @@ for (let i = 1; i < argv.length; i++) {
 const cwd = process.cwd();
 
 function loadOrDie() {
-  const { files, rules } = loadRules(cwd);
+  let loaded;
+  try {
+    loaded = loadRules(cwd, { mode: typeof flags.instructions === "string" ? flags.instructions : undefined });
+  } catch (e) { console.error(e.message); process.exit(1); }
+  const { files, rules, skipped } = loaded;
   if (!rules.length) {
     console.error(files.length
       ? `Found ${files.join(", ")} but extracted 0 checkable rules. abide looks for imperative bullets ("Always…", "Never…", "Don't…").`
-      : `No CLAUDE.md or AGENTS.md found in ${cwd} (or ~/.claude/). Nothing to audit against.`);
+      : `No instruction files that Claude Code would load were found for ${cwd}.` +
+        (skipped.length ? `\n${skippedNote(skipped)}` : ` Looked for CLAUDE.md, .claude/CLAUDE.md, CLAUDE.local.md, .claude/rules/, AGENTS.md (here and in parent directories) and ~/.claude/.`));
     process.exit(1);
   }
-  return { files, rules };
+  return loaded;
+}
+
+function skippedNote(skipped) {
+  return skipped.map(s => `  not loaded: ${s.path} — ${s.reason}.`).join("\n") +
+    `\n  If your Claude Code "Project instructions" setting (/config) loads both, re-run with --instructions both.`;
+}
+
+function filesSummary({ entries, mode, skipped }) {
+  const L = [`Instruction files Claude Code loads here (mode: ${mode}):`];
+  for (const e of entries) {
+    const rel = path.relative(cwd, e.path);
+    const shown = rel && !rel.startsWith("..") ? rel : e.path;
+    L.push(`  · ${shown}  [${e.kind}${e.scoped ? ", path-scoped" : ""}${e.via ? ", imported from " + path.basename(e.via) : ""}]`);
+  }
+  if (skipped.length) L.push(skippedNote(skipped));
+  return L.join("\n");
 }
 
 if (cmd === "rules") {
-  const { files, rules } = loadOrDie();
-  console.log(`\n${rules.length} rules extracted from ${files.join(", ")}:\n`);
+  const loaded = loadOrDie();
+  const { rules } = loaded;
+  console.log(`\n${filesSummary(loaded)}\n\n${rules.length} rules extracted:\n`);
   for (const r of rules) {
-    console.log(`  [${r.id}] (${r.checkable}${r.kind !== "general" ? ":" + r.kind : ""}) ${r.text.slice(0, 110)}`);
+    console.log(`  [${r.id}] (${r.checkable}${r.kind !== "general" ? ":" + r.kind : ""}${r.scoped ? ", path-scoped" : ""}) ${r.text.slice(0, 110)}`);
   }
   console.log("");
+} else if (cmd === "files") {
+  console.log(`\n${filesSummary(loadOrDie())}\n`);
 } else if (cmd === "audit") {
-  const { files, rules } = loadOrDie();
+  const { files, rules, skipped, mode } = loadOrDie();
+  if (skipped.length) console.error(skippedNote(skipped));
   const last = parseInt(flags.last || "5", 10);
   const { dir, sessions } = listSessions(cwd, { last, dir: flags["transcript-dir"] || null });
   if (!sessions.length) {
@@ -59,7 +84,7 @@ if (cmd === "rules") {
     sessionResults.push({ session: s.id.slice(0, 8), verdicts });
   }
   const agg = aggregate(rules, sessionResults);
-  const meta = { ruleFiles: files.map(f => path.basename(f)), ruleCount: rules.length, sessionCount: sessions.length };
+  const meta = { ruleFiles: files, mode, ruleCount: rules.length, sessionCount: sessions.length };
   console.log(terminalReport(agg, meta, { colors: process.stdout.isTTY }));
   const outPath = flags.out || null;
   if (outPath) {
@@ -87,7 +112,8 @@ if (cmd === "rules") {
 abide — did your coding agent actually follow your rules?
 
 Usage:
-  abide rules                       Extract & list checkable rules from CLAUDE.md / AGENTS.md
+  abide files                       Show which instruction files Claude Code loads here (and which it skips)
+  abide rules                       Extract & list checkable rules from those files
   abide audit [--last N]            Audit recent Claude Code sessions against your rules
         [--offline]                 Mechanical checks only (no LLM calls)
         [--model <model>]           Judge model for claude -p (default: sonnet)
@@ -95,8 +121,15 @@ Usage:
         [--transcript-dir <dir>]    Override transcript location
   abide enforce <rule-id>           Convert a violated mechanical rule into a PreToolUse hook
 
+Options (all commands):
+  --instructions <mode>             Match your Claude Code "Project instructions" setting:
+                                    claude-md-or-agents-md (default) | both | claude-md | managed-only
+                                    (or set ABIDE_INSTRUCTIONS)
+
 How it works:
-  1. Parses your rule files into atomic rules.
+  1. Resolves the instruction files Claude Code actually loads (CLAUDE.md up the
+     directory tree, CLAUDE.local.md, .claude/rules/, @imports, and AGENTS.md per
+     the fallback rule) and parses them into atomic rules.
   2. Digests your local Claude Code transcripts (~/.claude/projects/…) into action logs.
   3. Judges each rule per session — deterministic checks where possible,
      'claude -p' on your own subscription for the rest. Nothing leaves your machine
