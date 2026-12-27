@@ -35,7 +35,7 @@ export function terminalReport(agg, meta, { colors = true } = {}) {
   const c = color(colors);
   const L = [];
   L.push(c("bold", `\nabide — rule compliance report`));
-  L.push(c("dim", `${meta.ruleFiles.join(", ")} · ${meta.ruleCount} rules · ${meta.sessionCount} session(s) audited\n`));
+  L.push(c("dim", `${meta.ruleFiles.join(", ")} · ${meta.ruleCount} rules · ${meta.sessionCount} session(s) audited${meta.mode ? " · mode " + meta.mode : ""}\n`));
 
   if (agg.hot.length) {
     L.push(c("red", c("bold", `✗ VIOLATED (${agg.hot.length})`)));
@@ -55,7 +55,7 @@ export function terminalReport(agg, meta, { colors = true } = {}) {
   }
   if (agg.dead.length) {
     L.push(c("yellow", c("bold", `∅ DEAD WEIGHT (${agg.dead.length}) — never applicable in audited sessions`)));
-    for (const b of agg.dead.slice(0, 10)) L.push(`  ${c("dim", "∅")} [${b.rule.id}] ${b.rule.text.slice(0, 90)}`);
+    for (const b of agg.dead.slice(0, 10)) L.push(`  ${c("dim", "∅")} [${b.rule.id}] ${b.rule.text.slice(0, 90)}${b.rule.scoped ? c("dim", " (path-scoped: loads only for matching files)") : ""}`);
     L.push(c("dim", `  These rules cost context tokens every session and did nothing. Consider pruning or scoping them.`));
     L.push("");
   }
@@ -67,7 +67,7 @@ export function terminalReport(agg, meta, { colors = true } = {}) {
 export function markdownReport(agg, meta) {
   const L = [];
   L.push(`# abide compliance report`);
-  L.push(`\n*Sources: ${meta.ruleFiles.join(", ")} — ${meta.ruleCount} rules across ${meta.sessionCount} session(s), generated ${new Date().toISOString().slice(0, 10)}*\n`);
+  L.push(`\n*Sources: ${meta.ruleFiles.join(", ")} — ${meta.ruleCount} rules across ${meta.sessionCount} session(s), generated ${new Date().toISOString().slice(0, 10)}${meta.mode ? `, instructions mode \`${meta.mode}\`` : ""}*\n`);
   const row = (b) => `| \`${b.rule.id}\` | ${b.rule.text.replace(/\|/g, "\\|").slice(0, 100)} | ${b.followed} | ${b.violated} | ${b.na} | ${agg.adherence(b) ?? "—"}${agg.adherence(b) !== null ? "%" : ""} |`;
   L.push(`## Violated rules\n`);
   if (!agg.hot.length) L.push(`None. 🎉\n`);
